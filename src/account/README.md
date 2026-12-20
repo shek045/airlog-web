@@ -1,0 +1,39 @@
+# Airlog accounts and Gmail access
+
+Leave the three environment values unset for the synthetic demo. For a private beta, use a **dedicated test Supabase project and Google Cloud project**. Deleting an Airlog account deletes its Supabase Auth user, not just a row in an app table. Do not share the project with another app.
+
+## Configure a test environment
+
+1. In Supabase, run `supabase/migrations/20261217000000_airlog.sql` once as the database owner. It creates a constrained passport table, user-only row policies and a narrowly scoped self-deletion function. Keep the Data API enabled for `public`. Disable anonymous sign-ins and unneeded providers.
+2. In Supabase Authentication → URL Configuration, set the site URL and add the exact allowed return URL, e.g. `http://localhost:3847/`. Use the HTTPS origin with the trailing `/` for a hosted test build. Do not allow wildcard hosts. There is **no** app `/auth/callback` route.
+3. Enable the Gmail API in Google Cloud. In Google Auth Platform, configure branding and support contact. Keep the audience in **Testing**, add only designated test accounts and register `openid`, email, profile and `https://www.googleapis.com/auth/gmail.readonly` under Data Access. Use a synthetic mailbox. Workspace administrators may need to allow the test app.
+4. Create a **Web application** OAuth client. Under Authorized JavaScript origins enter the app origin without a path or trailing slash, e.g. `http://localhost:3847`. Under Authorized redirect URIs enter the exact callback from Supabase's Google provider panel, normally `https://<project-ref>.supabase.co/auth/v1/callback`. Enable that provider with the client ID and **client secret in Supabase only**. Do not enable skipping nonce checks.
+5. Create `.env.local` in the project root. Use the same Google client ID for the browser popup. Use the current Supabase **publishable** key, not a legacy JWT, secret or service-role key. Next bundles `NEXT_PUBLIC_` values into browser JavaScript. Never put secrets there.
+
+   ```dotenv
+   NEXT_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co
+   NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_<public-key>
+   NEXT_PUBLIC_GOOGLE_CLIENT_ID=<web-client-id>.apps.googleusercontent.com
+   ```
+
+6. Restart `npm run dev` or rebuild after changing the variables. Use the exact registered origin, not a different host or port. Allow session storage and popups. If imposing browser policies, allow Google Identity Services (`https://accounts.google.com/gsi/client`, related Google frames/styles and connections), `https://openidconnect.googleapis.com`, `https://gmail.googleapis.com` and the project URL. Keep the popup opener available (`Cross-Origin-Opener-Policy: same-origin-allow-popups`). Exclude authorization query strings, tokens, flight data, mail and attachments from logs, analytics, error reporting and session replay.
+
+## What is retained
+
+- Sign-in goes through Supabase Google OAuth with PKCE. The root page consumes the callback once in the initiating tab and removes the query before loading Google Identity Services. Supabase Auth retains the account and provider identity. The browser stores the Supabase session, including refresh credentials, in tab session storage. The adapter drops Google provider token fields. Supabase refreshes its own session; an invalid session requires signing in again.
+- A scan is a separate popup opened from a user click. It requests `openid` and `gmail.readonly`, not offline access. Read-only permission technically allows reading the mailbox, not only travel messages. The browser compares Google's userinfo `sub` with the signed-in Google identity before scanning. Gmail access tokens are kept only in memory. There is no background scan or Gmail refresh token. If access expires or is revoked during a scan, authorize a new scan. Reloading the page discards the token, **not** Google's grant.
+- Message text and PDF extraction stay in the browser. A saved passport sends the signed-in user's ID, a revision and only the `Flight` fields to Supabase: leg ID, local date, airports, flight number, airline, status, optional generic review reason and optional hashed booking key. A hash is not anonymization. These fields reveal travel history; never paste mail, passenger information or booking references into editable fields. Database checks reject unexpected keys, invalid dates, duplicate IDs, malformed hashes and oversized snapshots (10,000 flights or 5 MiB of PostgreSQL JSON text). Edits replace the full passport in one write. A stale revision fails rather than replacing another tab's work. Reload and reapply the changes.
+- **Disconnect** attempts to revoke all permissions for this Google app using its current access token. It does not erase flights. **Sign out** ends this tab's Supabase session and forgets the in-memory token; it does not revoke Google consent. **Delete account** removes the Supabase Auth user and cascades to their passport. It also attempts Google revocation, but does not make deletion depend on Google availability. If the token is missing, expired or revocation cannot be verified, remove Airlog in [Google Account connections](https://myaccount.google.com/connections). Revoke before signing out if possible. Removing access may prompt for Google consent again at next sign-in.
+- Neither action deletes original Gmail messages, local downloads, already exported graphics or provider-managed backups/logs. Close other open tabs; they may still display previously loaded data. Supabase access JWTs can remain valid until expiry. A deleted user cannot recreate their passport with a stale JWT because the owner must exist in `auth.users`. Set suitable log and backup retention before beta use.
+
+## Checks
+
+Run `npm test -- src/account` for synthetic client tests. These exercise the real Supabase SDK with simulated HTTP responses and a simulated Google popup. They require no credentials.
+
+For a disposable configured database, after applying the migration, run `supabase/tests/isolation.sql` as the database owner in the SQL editor, or run `psql -v ON_ERROR_STOP=1 -f supabase/tests/isolation.sql` with PostgreSQL connection settings supplied privately. It creates two temporary test users inside a rolled-back transaction and exercises the `anon` and `authenticated` roles. Any exception is a failure. Do not run it on a shared production project or one with external signup hooks.
+
+Before inviting testers, use two synthetic test accounts in separate browser profiles. Confirm no Gmail permission at sign-in, consent denial, correct-account scan, wrong-account rejection, saved flights after reload, different histories, stale-tab save rejection, disconnect with and without a live token, sign-out and self-deletion. Re-register the deleted account and check that its passport is empty and the other account is unchanged. Verify the network destinations and payload fields without exporting traces or copying credentials.
+
+## Public launch is a separate decision
+
+`gmail.readonly` is a [restricted scope](https://developers.google.com/workspace/gmail/api/auth/scopes). Testing mode does not constitute approval. Before any public rollout, confirm the product fits an [approved Gmail use case and Limited Use policy](https://developers.google.com/workspace/workspace-api-user-data-developer-policy). Verify domains, publish accurate privacy, support and deletion information, justify the minimum scope and prepare a consent-to-deletion demonstration for [Google verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/restricted-scope-verification). Treat saved mail-derived fields as restricted data. Plan for a security assessment and recurring review because Supabase receives derived data. Do not assume browser-side parsing exempts this design.

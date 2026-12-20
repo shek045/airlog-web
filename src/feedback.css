@@ -1,0 +1,152 @@
+.feedback-tab[aria-pressed="true"] {
+  color: var(--orange);
+  text-decoration: underline;
+  text-underline-offset: 6px;
+}
+.feedback {
+  max-width: 1080px;
+  margin: 32px auto 50px;
+}
+.feedback h1 {
+  font-size: clamp(48px, 5vw, 70px);
+  margin: 26px 0 5px;
+}
+.reply-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: start;
+  gap: clamp(32px, 6vw, 94px);
+  margin-top: 32px;
+}
+.questions {
+  display: grid;
+  gap: 20px;
+}
+.questions > label,
+.questions legend {
+  font-weight: 750;
+  font-size: 16px;
+}
+.questions .row button {
+  font-size: 12px;
+  color: var(--orange);
+}
+.scale {
+  display: flex;
+  gap: 9px;
+  margin: 10px 0 5px;
+}
+.scale label {
+  flex: 1;
+  cursor: pointer;
+  position: relative;
+}
+.scale input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+.scale span {
+  display: block;
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  font: 500 18px/44px var(--mono);
+  text-align: center;
+}
+.scale label:hover span {
+  border-color: var(--orange);
+}
+.scale input:checked + span {
+  color: white;
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.scale input:focus-visible + span {
+  outline: 3px solid #e98557;
+  outline-offset: 3px;
+}
+.feedback textarea {
+  display: block;
+  padding: 12px 14px;
+  resize: vertical;
+  min-height: 76px;
+  width: 100%;
+  margin-top: 7px;
+  color: var(--ink);
+  background: #fffef9;
+  border: 1px solid #afbdb8;
+  border-radius: 8px;
+  line-height: 1.5;
+  font-size: 16px;
+  font-weight: 500;
+}
+.feedback textarea::placeholder {
+  color: #69757c;
+}
+.reply-ticket {
+  border-radius: 16px;
+  background: #f2eddf;
+  overflow: hidden;
+  padding: 0 clamp(18px, 2.5vw, 32px) 16px;
+  border: 1px solid #e6ddc9;
+  min-width: 0;
+}
+.reply-ticket > .row {
+  padding: 16px 0;
+  border-bottom: 1px dashed #b7ad95;
+  color: var(--orange);
+}
+.reply-ticket h2 {
+  margin: 24px 0 10px;
+}
+.reply-ticket p {
+  font-size: 14px;
+}
+.reply-ticket textarea {
+  margin: 18px 0;
+  background: #fdfbf4;
+  border-color: #d2cabb;
+  font: 500 14px/1.6 var(--mono);
+}
+.reply-ticket [role="status"] {
+  padding-top: 15px;
+  font-size: 13px;
+}
+@media (max-width: 760px) {
+  .feedback {
+    margin: 24px 0;
+  }
+  .reply-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+    margin-top: 22px;
+  }
+  .questions > label,
+  .questions legend {
+    font-size: 15px;
+  }
+  .reply-ticket .actions button {
+    font-size: 13px;
+    padding-inline: 12px;
+  }
+}
+@media (max-width: 490px) {
+  .shell header.row {
+    height: auto;
+    flex-wrap: wrap;
+    gap: 0;
+    padding: 10px 0 6px;
+  }
+  .shell header nav {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .shell header nav a,
+  .shell header nav button {
+    min-height: 38px;
+    font-size: 13px;
+  }
+}
